@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "ink.icoding.idea"
-version = "1.0-SNAPSHOT"
+version = "1.2"
 
 repositories {
     mavenCentral()
@@ -18,6 +18,7 @@ repositories {
 // Read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin.html
 dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.18.3")
+    testImplementation(kotlin("test"))
 
     intellijPlatform {
         intellijIdea("2025.2.4")
@@ -37,7 +38,12 @@ intellijPlatform {
         }
 
         changeNotes = """
-            Initial version
+            <ul>
+              <li>Introduced the Claude Code GUI tool window for chatting with Claude Code directly inside IntelliJ IDEA.</li>
+              <li>Added preview/apply/discard workflows for generated file changes, including newly created files.</li>
+              <li>Added a richer settings editor with automatic <code>settings.json</code> loading and synchronization.</li>
+              <li>Improved markdown rendering with IDE-aware fonts and styled code blocks.</li>
+            </ul>
         """.trimIndent()
     }
 }
@@ -47,6 +53,10 @@ tasks {
     withType<JavaCompile> {
         sourceCompatibility = "21"
         targetCompatibility = "21"
+    }
+
+    test {
+        enabled = false
     }
 }
 

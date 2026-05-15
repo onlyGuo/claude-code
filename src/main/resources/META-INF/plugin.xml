@@ -5,37 +5,54 @@
 
     <!-- Public plugin name should be written in Title Case.
          Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-name -->
-    <name>Claude-code</name>
+    <name>Claude Code GUI</name>
 
     <!-- A displayed Vendor name or Organization ID displayed on the Plugins Page. -->
-    <vendor url="https://www.yourcompany.com">YourCompany</vendor>
+    <vendor url="https://github.com/onlyGuo/claude-code">guoshengkai</vendor>
 
     <!-- Description of the plugin displayed on the Plugin Page and IDE Plugin Manager.
          Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-description -->
     <description><![CDATA[
-        Enter short description for your plugin here.<br>
-        <em>most HTML tags may be used</em>
+        <p><strong>Claude Code GUI</strong> provides a native IntelliJ IDEA experience for Claude Code with a dedicated tool window, change management workflow, and external configuration synchronization.</p>
+
+        <p><strong>English</strong></p>
+        <ul>
+            <li>Talk to Claude Code directly inside IntelliJ IDEA</li>
+            <li>Preview, apply, or discard generated file changes</li>
+            <li>Review per-file diffs, including newly created files</li>
+            <li>Edit and auto-sync external <code>settings.json</code> configuration</li>
+            <li>Render markdown responses with IDE-aware fonts and styled code blocks</li>
+        </ul>
+
+        <p><strong>中文</strong></p>
+        <ul>
+            <li>在 IntelliJ IDEA 中直接使用 Claude Code</li>
+            <li>预览、应用或取消 Claude 生成的文件改动</li>
+            <li>查看逐文件差异，包括新增文件</li>
+            <li>在插件设置页中编辑并自动同步外部 <code>settings.json</code></li>
+            <li>使用更贴近 IDE 风格的字体与代码块样式渲染 Markdown 响应</li>
+        </ul>
+
+        <p>Project homepage: <a href="https://github.com/onlyGuo/claude-code">https://github.com/onlyGuo/claude-code</a></p>
     ]]></description>
 
     <!-- Product and plugin compatibility requirements.
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html -->
     <depends>com.intellij.modules.compose</depends>
-    <depends>org.intellij.plugins.markdown</depends>
 
     <resource-bundle>messages.MyMessageBundle</resource-bundle>
     <!-- Extensions defined by the plugin.
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html -->
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="MyToolWindow"
+        <toolWindow id="Claude Code GUI"
                     factoryClass="ink.icoding.idea.claudecode.MyToolWindowFactory"
                     anchor="right"
-                    stripeTitle="toolwindow.stripe.MyToolWindow"
                     icon="/META-INF/pluginIcon.svg"/>
         <applicationConfigurable
                 id="ink.icoding.idea.claudecode.settings"
                 parentId="tools"
                 key="settings.display.name"
                 bundle="messages.MyMessageBundle"
-                implementation="ink.icoding.idea.claudecode.ClaudeCodeSettingsConfigurable"/>
+                instance="ink.icoding.idea.claudecode.ClaudeCodeSettingsConfigurable"/>
     </extensions>
 </idea-plugin>

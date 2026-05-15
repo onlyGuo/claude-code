@@ -10,8 +10,11 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import java.awt.BorderLayout
+import javax.swing.BorderFactory
 import javax.swing.JComponent
+import javax.swing.JEditorPane
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 import javax.swing.event.DocumentEvent
@@ -19,6 +22,7 @@ import javax.swing.event.DocumentListener
 
 class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
     private var panel: JPanel? = null
+    private var executablePathField: TextFieldWithBrowseButton? = null
     private var configPathField: TextFieldWithBrowseButton? = null
     private var baseUrlField: JBTextField? = null
     private var authTokenField: JBTextField? = null
@@ -37,6 +41,13 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
     override fun getDisplayName(): String = MyMessageBundle.message("settings.display.name")
 
     override fun createComponent(): JComponent {
+        val executableField = TextFieldWithBrowseButton()
+        val executableDescriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().apply {
+            title = MyMessageBundle.message("settings.executable.path.browse.title")
+            description = MyMessageBundle.message("settings.executable.path.browse.description")
+        }
+        executableField.addBrowseFolderListener(TextBrowseFolderListener(executableDescriptor, null))
+
         val pathField = TextFieldWithBrowseButton()
         val descriptor = FileChooserDescriptorFactory.createSingleFileDescriptor("json").apply {
             title = MyMessageBundle.message("settings.config.path.browse.title")
@@ -44,6 +55,7 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
         }
         pathField.addBrowseFolderListener(TextBrowseFolderListener(descriptor, null))
 
+        executablePathField = executableField
         configPathField = pathField
         baseUrlField = JBTextField()
         authTokenField = JBTextField()
@@ -59,11 +71,14 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
         installAutoSync()
 
         panel = FormBuilder.createFormBuilder()
+            .addLabeledComponent(MyMessageBundle.message("settings.executable.path.label"), executableField, 1, false)
+            .addComponent(JBLabel(MyMessageBundle.message("settings.executable.path.comment")))
             .addLabeledComponent(MyMessageBundle.message("settings.config.path.label"), pathField, 1, false)
             .addComponent(JBLabel(MyMessageBundle.message("settings.config.path.comment")))
             .addSeparator()
             .addLabeledComponent(MyMessageBundle.message("settings.json.base.url"), baseUrlField!!, 1, false)
             .addLabeledComponent(MyMessageBundle.message("settings.json.auth.token"), authTokenField!!, 1, false)
+            .addComponent(createHelperText(MyMessageBundle.message("settings.json.auth.token.hint")))
             .addLabeledComponent(MyMessageBundle.message("settings.json.model.opus"), defaultOpusModelField!!, 1, false)
             .addLabeledComponent(MyMessageBundle.message("settings.json.model.sonnet"), defaultSonnetModelField!!, 1, false)
             .addLabeledComponent(MyMessageBundle.message("settings.json.model.haiku"), defaultHaikuModelField!!, 1, false)
@@ -91,6 +106,7 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
     override fun reset() {
         isUpdatingUi = true
         try {
+            executablePathField?.text = ClaudeCodeSettingsState.getInstance().executablePath
             configPathField?.text = ClaudeCodeSettingsState.getInstance().configFilePath
             loadExternalSettingsIntoUi()
             updateStatus(MyMessageBundle.message("settings.json.status.loaded"))
@@ -103,6 +119,7 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
 
     override fun disposeUIResources() {
         panel = null
+        executablePathField = null
         configPathField = null
         baseUrlField = null
         authTokenField = null
@@ -117,6 +134,11 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
     }
 
     private fun installAutoSync() {
+        executablePathField?.textField?.document?.addDocumentListener(documentListener {
+            if (isUpdatingUi) return@documentListener
+            syncExecutablePathToState()
+        })
+
         configPathField?.textField?.document?.addDocumentListener(documentListener {
             if (isUpdatingUi) return@documentListener
             syncPathToState()
@@ -147,6 +169,19 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
         }
     }
 
+    private fun syncExecutablePathToState() {
+        val normalizedPath = ClaudeCodeSettingsState.normalizeExecutablePath(executablePathField?.text)
+        ClaudeCodeSettingsState.getInstance().executablePath = normalizedPath
+        if (executablePathField?.text != normalizedPath) {
+            isUpdatingUi = true
+            try {
+                executablePathField?.text = normalizedPath
+            } finally {
+                isUpdatingUi = false
+            }
+        }
+    }
+
     private fun syncPathToState() {
         val normalizedPath = ClaudeCodeSettingsState.normalizeToAbsolutePath(configPathField?.text)
         ClaudeCodeSettingsState.getInstance().configFilePath = normalizedPath
@@ -167,9 +202,15 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
         try {
             baseUrlField?.text = externalSettings.env.ANTHROPIC_BASE_URL
             authTokenField?.text = externalSettings.env.ANTHROPIC_AUTH_TOKEN
-            defaultOpusModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_OPUS_MODEL
-            defaultSonnetModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_SONNET_MODEL
-            defaultHaikuModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_HAIKU_MODEL
+            defaultOpusModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_OPUS_MODEL.ifBlank {
+                externalSettings.env.ANTHROPIC_MODEL
+            }
+            defaultSonnetModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_SONNET_MODEL.ifBlank {
+                externalSettings.env.ANTHROPIC_MODEL
+            }
+            defaultHaikuModelField?.text = externalSettings.env.ANTHROPIC_DEFAULT_HAIKU_MODEL.ifBlank {
+                externalSettings.env.ANTHROPIC_SMALL_FAST_MODEL
+            }
             allowListArea?.text = externalSettings.permissions.allow.joinToString("\n")
             denyListArea?.text = externalSettings.permissions.deny.joinToString("\n")
             alwaysThinkingCheckbox?.isSelected = externalSettings.alwaysThinkingEnabled
@@ -246,6 +287,23 @@ class ClaudeCodeSettingsConfigurable : SearchableConfigurable {
         return JPanel(BorderLayout()).apply {
             border = JBUI.Borders.emptyTop(2)
             add(JScrollPane(component), BorderLayout.CENTER)
+        }
+    }
+
+    private fun createHelperText(text: String): JComponent {
+        val helperPane = JEditorPane("text/html", text).apply {
+            isEditable = false
+            isOpaque = false
+            putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true)
+            font = UIUtil.getLabelFont().deriveFont((UIUtil.getLabelFont().size2D - 1f).coerceAtLeast(11f))
+            foreground = UIUtil.getContextHelpForeground()
+            border = BorderFactory.createEmptyBorder()
+        }
+
+        return JPanel(BorderLayout()).apply {
+            isOpaque = false
+            border = JBUI.Borders.emptyBottom(6)
+            add(helperPane, BorderLayout.CENTER)
         }
     }
 

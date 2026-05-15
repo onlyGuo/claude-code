@@ -159,14 +159,21 @@ class ClaudeChangeTrackerService(private val project: Project) {
         fun getInstance(project: Project): ClaudeChangeTrackerService = project.service()
 
         private val ignoredRoots = setOf(".git", ".idea", "build", "out", ".gradle")
+        private val ignoredExtensions = setOf("zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar")
 
         private fun shouldIgnore(root: Path, file: Path): Boolean {
             val relative = root.relativize(file)
-            return relative.any { part -> part.isDirectoryNameIgnored() }
+            return relative.any { part -> part.isDirectoryNameIgnored() } || file.hasIgnoredExtension()
         }
 
         private fun Path.isDirectoryNameIgnored(): Boolean {
             return ignoredRoots.contains(fileName.toString())
+        }
+
+        private fun Path.hasIgnoredExtension(): Boolean {
+            val name = fileName.toString()
+            val extension = name.substringAfterLast('.', missingDelimiterValue = "")
+            return ignoredExtensions.contains(extension.lowercase())
         }
 
         private fun readBytesSafe(path: Path): ByteArray? {
